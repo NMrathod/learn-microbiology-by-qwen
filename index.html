@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Microbiology Explorer - 3D E. coli</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: Arial, sans-serif; }
+    canvas { display: block; }
+    #title {
+      position: absolute; top: 20px; width: 100%;
+      text-align: center; color: white; font-size: 24px;
+      text-shadow: 1px 1px 5px black; pointer-events: none;
+    }
+    #info {
+      position: absolute; top: 60px; left: 20px;
+      background: rgba(0, 0, 0, 0.85); color: white;
+      padding: 15px; border-radius: 8px; max-width: 300px;
+      display: none; font-size: 14px; pointer-events: auto;
+    }
+    #info h3 { margin: 0 0 8px 0; color: #66ccff; }
+    #info p { margin: 0; line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+  <div id="title">🔬 Microbiology Explorer: E. coli 3D</div>
+  <div id="info">
+    <h3 id="part-name">Click a structure</h3>
+    <p id="part-info">Learn about bacterial parts by clicking on them.</p>
+  </div>
+
+  <!-- Load Three.js and OrbitControls from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // Wait for both THREE and THREE.OrbitControls to be ready
+    function init() {
+      if (typeof THREE === 'undefined') {
+        console.error("❌ Three.js failed to load");
+        return;
+      }
+
+      // Retry if OrbitControls is not ready
+      if (typeof THREE.OrbitControls === 'undefined') {
+        console.warn("⏳ OrbitControls not ready yet... retrying");
+        setTimeout(init, 100);
+        return;
+      }
+
+      console.log("✅ Three.js and OrbitControls loaded!");
+
+      // --- SCENE SETUP ---
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x111122);
+
+      const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 15;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      // Controls (rotate/zoom)
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+
+      // Lights
+      const ambientLight = new THREE.AmbientLight(0x404040);
+      scene.add(ambientLight);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+      directionalLight.position.set(1, 1, 1).normalize();
+      scene.add(directionalLight);
+
+      // Clickable objects
+      const clickableObjects = [];
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+
+      // Show info panel
+      function showInfo(name, info) {
+        document.getElementById('part-name').textContent = name;
+        document.getElementById('part-info').textContent = info;
+        document.getElementById('info').style.display = 'block';
+      }
+
+      // Hide info panel
+      function hideInfo() {
+        document.getElementById('info').style.display = 'none';
+      }
+
+      // === BACTERIUM: E. coli ===
+
+      // Cell body (cytoplasm + cell wall)
+      const cellGeometry = new THREE.CylinderGeometry(1, 1, 4, 16);
+      const cellMaterial = new THREE.MeshPhongMaterial({ color: 0x33aa33, transparent: true, opacity: 0.7 });
+      const cell = new THREE.Mesh(cellGeometry, cellMaterial);
+      cell.rotation.x = Math.PI / 2; // Lay flat
+      scene.add(cell);
+
+      // Capsule (outer slimy layer)
+      const capsuleGeometry = new THREE.CylinderGeometry(1.2, 1.2, 4.4, 16);
+      const capsuleMaterial = new THREE.MeshPhongMaterial({ color: 0x66ccff, transparent: true, opacity: 0.4 });
+      const capsule = new THREE.Mesh(capsuleGeometry, capsuleMaterial);
+      capsule.rotation.x = Math.PI / 2;
+      scene.add(capsule);
+
+      // Nucleoid (circular DNA)
+      const nucleoidGeometry = new THREE.SphereGeometry(0.8);
+      const nucleoidMaterial = new THREE.MeshPhongMaterial({ color: 0xaa0000 });
+      const nucleoid = new THREE.Mesh(nucleoidGeometry, nucleoidMaterial);
+      nucleoid.position.set(0, 0, 0);
+      scene.add(nucleoid);
+      nucleoid.userData = {
+        name: "Nucleoid (DNA)",
+        info: "Contains the bacterial chromosome. No nucleus in prokaryotes."
+      };
+      clickableObjects.push(nucleoid);
+
+      // Ribosomes (protein factories)
+      for (let i = 0; i < 15; i++) {
+        const geo = new THREE.SphereGeometry(0.2);
+        const mat = new THREE.MeshPhongMaterial({ color: 0xffff00 });
+        const ribo = new THREE.Mesh(geo, mat);
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 0.6 + Math.random() * 0.3;
+        ribo.position.set(
+          Math.cos(angle) * radius,
+          0,
+          Math.sin(angle) * radius - 1 + Math.random() * 2
+        );
+        scene.add(ribo);
+        ribo.userData = {
+          name: "Ribosome",
+          info: "Makes proteins by reading mRNA. Found in all cells."
+        };
+        clickableObjects.push(ribo);
+      }
+
+      // Flagellum (movement)
+      const flagellumGeometry = new THREE.CylinderGeometry(0.1, 0.1, 6, 8);
+      const flagellumMaterial = new THREE.MeshPhongMaterial({ color: 0xcccccc });
+      const flagellum = new THREE.Mesh(flagellumGeometry, flagellumMaterial);
+      flagellum.position.set(0, 0, -3);
+      flagellum.rotation.x = Math.PI / 2;
+      scene.add(flagellum);
+      flagellum.userData = {
+        name: "Flagellum",
+        info: "Rotates like a propeller to move the bacterium."
+      };
+      clickableObjects.push(flagellum);
+
+      // Pili (attachment & DNA transfer)
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const x = 2 * Math.cos(angle);
+        const z = 2 * Math.sin(angle);
+        const pilusGeometry = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6);
+        const pilusMaterial = new THREE.MeshPhongMaterial({ color: 0x995533 });
+        const pilus = new THREE.Mesh(pilusGeometry, pilusMaterial);
+        pilus.position.set(x, 0, z);
+        pilus.rotation.z = angle;
+        pilus.rotation.y = Math.PI / 2;
+        scene.add(pilus);
+        pilus.userData = {
+          name: "Pilus",
+          info: "Used for clinging to surfaces and sharing DNA (conjugation)."
+        };
+        clickableObjects.push(pilus);
+      }
+
+      // === INTERACTION: Click to get info ===
+      window.addEventListener('click', (event) => {
+        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(clickableObjects, true);
+
+        if (intersects.length > 0) {
+          let obj = intersects[0].object;
+          while (obj && !obj.userData?.name) obj = obj.parent;
+          if (obj && obj.userData.name) {
+            showInfo(obj.userData.name, obj.userData.info);
+          }
+        } else {
+          hideInfo();
+        }
+      });
+
+      // Handle window resize
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Animation loop
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // Start after all scripts are loaded
+    window.addEventListener('load', init);
+  </script>
+
+</body>
+</html>
